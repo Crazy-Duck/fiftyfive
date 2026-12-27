@@ -35,7 +35,7 @@ class CurlCffiEndpoint(HTTPEndpoint):
         query, request = self._prepare(query, variables, operation_name, extra_headers)
         response = await self.session.post(
             self.url,
-            content=request.data,
+            data=request.data,
             headers=dict(request.header_items()),
             timeout=timeout or self.timeout or 30,
             ja3=APP_JA3,
@@ -76,7 +76,7 @@ class Api:
 
         headers = {
             "plugz-application-id": self.plugz_application_id,
-            "User-Agent": "50five/1.56.0",
+            "User-Agent": "50five/1.57.0",
             "Accept-Encoding": "gzip",
         }
         self.endpoint = CurlCffiEndpoint(GRAPHQL_API, headers, session=session)
