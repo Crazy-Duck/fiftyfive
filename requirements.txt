@@ -1,2 +1,2 @@
-httpx>=0.28.1
-sgqlc>=18
+curl-cffi==0.17.1
+sgqlc==19

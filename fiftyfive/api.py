@@ -1,18 +1,57 @@
 """The 50five API code"""
 
+import json
 import logging
 from asyncio import Lock
 from time import monotonic
 from uuid import uuid4
 
-from httpx import AsyncClient
-from sgqlc.endpoint.httpx import HTTPXEndpoint
+from curl_cffi.requests import AsyncSession
+from sgqlc.endpoint.http import HTTPEndpoint
 from sgqlc.operation import Operation
 
+from .const import APP_AKAMAI, APP_EXTRA_FP, APP_JA3
 from .decorators import authenticated
 from .schema import schema
 
 GRAPHQL_API = "https://lms.servicelayer.platform-01.plugz.dev/graphql"
+
+
+class CurlCffiEndpoint(HTTPEndpoint):
+    """GraphQL endpoint backed by an asynchronous curl_cffi session."""
+
+    def __init__(self, url: str, base_headers: dict, session: AsyncSession):
+        super().__init__(url, base_headers)
+        self.session = session
+
+    async def __call__(
+        self,
+        query,
+        variables=None,
+        operation_name=None,
+        extra_headers=None,
+        timeout=None,
+    ):
+        query, request = self._prepare(query, variables, operation_name, extra_headers)
+        response = await self.session.post(
+            self.url,
+            content=request.data,
+            headers=dict(request.header_items()),
+            timeout=timeout or self.timeout or 30,
+            ja3=APP_JA3,
+            akamai=APP_AKAMAI,
+            extra_fp=APP_EXTRA_FP,
+        )
+        response.raise_for_status()
+        try:
+            data = response.json()
+        except (ValueError, json.JSONDecodeError) as exc:
+            return self._log_json_error(response.text, exc)
+        if isinstance(data, dict) and data.get("errors"):
+            return self._log_graphql_error(query, data)
+        if isinstance(data, dict):
+            data["headers"] = dict(response.headers)
+        return data
 
 
 class Api:
@@ -20,7 +59,7 @@ class Api:
 
     def __init__(
         self,
-        client: AsyncClient,
+        session: AsyncSession,
         email: str,
         password: str,
         plugz_application_id: str | None = None,
@@ -35,8 +74,12 @@ class Api:
         self._auth_lock = Lock()
         self.plugz_application_id = plugz_application_id or str(uuid4())
 
-        headers = {"plugz-application-id": self.plugz_application_id}
-        self.endpoint = HTTPXEndpoint(GRAPHQL_API, headers, client=client)
+        headers = {
+            "plugz-application-id": self.plugz_application_id,
+            "User-Agent": "50five/1.56.0",
+            "Accept-Encoding": "gzip",
+        }
+        self.endpoint = CurlCffiEndpoint(GRAPHQL_API, headers, session=session)
 
     def _is_authentication_error(self, data: dict) -> bool:
         """Check whether the GraphQL response contains an authentication error."""
@@ -82,7 +125,7 @@ class Api:
         self.token = result.access_token
         self.token_expires_at = monotonic() + max(0, int(result.expires_in - 30))
         self.endpoint.base_headers["Authorization"] = f"Bearer {self.token}"
-        
+
         return True
 
     @authenticated

@@ -18,7 +18,7 @@ from os import getenv
 from sys import stdout
 
 from dotenv import load_dotenv
-from httpx import AsyncClient
+from curl_cffi.requests import AsyncSession
 from sgqlc.operation import Operation
 
 from fiftyfive import Api, schema
@@ -29,7 +29,7 @@ load_dotenv()
 async def main():
     """Main module"""
 
-    async with AsyncClient() as client:
+    async with AsyncSession() as client:
         api = Api(client, getenv("50FIVE_EMAIL"), getenv("50FIVE_PASSWORD"))
         
         op = Operation(schema.Query)

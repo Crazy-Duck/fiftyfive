@@ -1,9 +1,9 @@
 [project]
 name = "fiftyfive"
-version = "1.0.0"
+version = "2.0.0"
 description = "Python 3 package to retrieve EV charger data from 50five"
 dependencies = [
-    "httpx",
+    "curl_cffi",
     "sgqlc"
 ]
 requires-python = ">=3.13"

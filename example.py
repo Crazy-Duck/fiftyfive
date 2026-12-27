@@ -6,8 +6,8 @@ import logging
 from os import getenv
 from sys import stdout
 
+from curl_cffi.requests import AsyncSession
 from dotenv import load_dotenv
-from httpx import AsyncClient
 from sgqlc.operation import Operation
 
 from fiftyfive import Api, schema
@@ -18,8 +18,8 @@ load_dotenv()
 async def main():
     """Main module"""
 
-    async with AsyncClient() as client:
-        api = Api(client, getenv("50FIVE_EMAIL"), getenv("50FIVE_PASSWORD"))
+    async with AsyncSession() as session:
+        api = Api(session, getenv("50FIVE_EMAIL"), getenv("50FIVE_PASSWORD"))
 
         op = Operation(schema.Query)
         cards = op.get_cards()
